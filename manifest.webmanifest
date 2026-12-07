@@ -1,0 +1,12 @@
+{
+  "name": "Fut dos Gordo",
+  "short_name": "Fut Gordo",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0e1110",
+  "theme_color": "#0e1110",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

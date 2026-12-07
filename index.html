@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1110">
+  <meta name="description" content="Sorteio de times, cronômetro e placar da pelada.">
+  <title>Fut dos Gordo</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand" aria-label="Fut dos Gordo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Fut dos Gordo</span>
+      </div>
+
+      <nav class="tabbar" aria-label="Seções">
+        <button class="tab active" data-view="players"><i data-icon="users"></i><span>Jogadores</span></button>
+        <button class="tab" data-view="teams"><i data-icon="shirt"></i><span>Times</span></button>
+        <button class="tab" data-view="match"><i data-icon="timer"></i><span>Partida</span></button>
+      </nav>
+
+      <button class="icon-btn" id="btnSettings" aria-label="Regras e configurações"><i data-icon="sliders"></i></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= JOGADORES ================= -->
+    <section class="view active" id="view-players" aria-labelledby="h-players">
+      <div class="view-head">
+        <p class="eyebrow">Lista do dia</p>
+        <h1 id="h-players">Quem vai hoje</h1>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat">
+          <span class="stat-value" id="countPresent">0</span>
+          <span class="stat-label">confirmados</span>
+        </div>
+        <p class="stat-note" id="drawPreview"></p>
+      </div>
+
+      <form class="add-row" id="formAdd" autocomplete="off">
+        <label class="sr-only" for="inpName">Nome do jogador</label>
+        <input id="inpName" type="text" placeholder="Nome do jogador" maxlength="30" required enterkeyhint="done" autocapitalize="words">
+        <button class="btn primary square" type="submit" aria-label="Adicionar jogador"><i data-icon="plus"></i></button>
+      </form>
+
+      <div class="toolbar">
+        <button class="text-btn" id="btnBulk"><i data-icon="clipboard"></i>Colar lista</button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button class="text-btn" id="btnToggleAll">Marcar todos</button>
+        <button class="text-btn danger" id="btnClearPlayers" aria-label="Apagar todos os jogadores"><i data-icon="trash"></i><span class="hide-xs">Apagar todos</span></button>
+      </div>
+
+      <ul class="players" id="playerList"></ul>
+
+      <div class="empty" id="emptyPlayers">
+        <i data-icon="users"></i>
+        <p><strong>Lista vazia.</strong> Digita os nomes acima ou cola a lista do grupo.</p>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn primary block" id="btnDraw"><i data-icon="shuffle"></i>Sortear times</button>
+      </div>
+    </section>
+
+    <!-- ================= TIMES ================= -->
+    <section class="view" id="view-teams" aria-labelledby="h-teams">
+      <div class="view-head">
+        <p class="eyebrow" id="teamsEyebrow">Sorteio</p>
+        <h1 id="h-teams">Times</h1>
+      </div>
+
+      <div class="toolbar" id="teamsToolbar">
+        <button class="text-btn" id="btnRedraw"><i data-icon="shuffle"></i>Sortear de novo</button>
+        <button class="text-btn" id="btnShare"><i data-icon="share"></i>Mandar no grupo</button>
+      </div>
+
+      <div class="teams" id="teamsGrid"></div>
+
+      <div class="empty" id="emptyTeams">
+        <i data-icon="shirt"></i>
+        <p><strong>Nenhum time ainda.</strong> Confirma a galera e sorteia na aba Jogadores.</p>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn primary block" id="btnStartMatch"><i data-icon="play"></i>Começar partida</button>
+      </div>
+    </section>
+
+    <!-- ================= PARTIDA ================= -->
+    <section class="view" id="view-match" aria-labelledby="h-match">
+      <h1 class="sr-only" id="h-match">Partida</h1>
+
+      <div class="empty" id="matchEmpty">
+        <i data-icon="timer"></i>
+        <p><strong>Sem partida.</strong> Sorteia os times primeiro.</p>
+      </div>
+
+      <div class="match-layout" id="matchBox" hidden>
+        <div class="board">
+          <div class="board-top">
+            <span class="eyebrow" id="ruleText"></span>
+            <span class="eyebrow" id="gameNo"></span>
+          </div>
+
+          <div class="clock" id="clock" role="timer" aria-live="off">10:00</div>
+          <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+          <div class="clock-ctrl">
+            <button class="btn primary block" id="btnPlay"><i data-icon="play"></i><span>Iniciar</span></button>
+            <button class="btn ghost square" id="btnReset" aria-label="Zerar cronômetro e placar"><i data-icon="reset"></i></button>
+          </div>
+
+          <div class="scoreboard">
+            <div class="side" id="sideA">
+              <div class="side-name"><span class="swatch"></span><span class="label"></span></div>
+              <div class="score" aria-live="polite">0</div>
+              <button class="btn goal plus"><i data-icon="plus"></i>Gol</button>
+              <button class="text-btn minus small">Tirar gol</button>
+            </div>
+            <div class="side" id="sideB">
+              <div class="side-name"><span class="swatch"></span><span class="label"></span></div>
+              <div class="score" aria-live="polite">0</div>
+              <button class="btn goal plus"><i data-icon="plus"></i>Gol</button>
+              <button class="text-btn minus small">Tirar gol</button>
+            </div>
+          </div>
+
+          <details class="rosters">
+            <summary>Ver escalações</summary>
+            <div class="rosters-grid">
+              <ul id="rosterA"></ul>
+              <ul id="rosterB"></ul>
+            </div>
+          </details>
+        </div>
+
+        <aside class="side-panel">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Na fila</h2>
+              <span class="muted small" id="queueHint"></span>
+            </div>
+            <ol class="queue" id="queueList"></ol>
+            <p class="muted small" id="queueEmpty">Só tem dois times — revanche direto.</p>
+          </div>
+
+          <div class="panel" id="historyPanel">
+            <div class="panel-head">
+              <h2>Resultados</h2>
+              <button class="text-btn small" id="btnClearHistory">Limpar</button>
+            </div>
+            <ol class="history" id="historyList"></ol>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fim de jogo -->
+  <dialog id="dlgEnd" class="sheet" aria-labelledby="endTitle">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <p class="eyebrow" id="endEyebrow">Fim de jogo</p>
+    <h2 id="endTitle"></h2>
+    <div class="end-score" id="endScore"></div>
+    <p class="muted" id="endInfo"></p>
+    <label class="check" id="fillWrap" hidden>
+      <input type="checkbox" id="chkFill" checked>
+      <span id="fillText"></span>
+    </label>
+    <div id="endActions" class="sheet-actions"></div>
+  </dialog>
+
+  <!-- Colar lista -->
+  <dialog id="dlgBulk" class="sheet" aria-labelledby="bulkTitle">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <h2 id="bulkTitle">Colar lista do grupo</h2>
+    <p class="muted small">Um nome por linha. Números, emojis e ✅ são ignorados.</p>
+    <label class="sr-only" for="txtBulk">Lista de nomes</label>
+    <textarea id="txtBulk" rows="8" placeholder="1. Zé&#10;2. Gordão ✅&#10;3. Pedrinho"></textarea>
+    <label class="check"><input type="checkbox" id="chkBulkOnly" checked><span>Confirmar só quem está nessa lista</span></label>
+    <div class="sheet-actions">
+      <button class="btn ghost" data-close>Cancelar</button>
+      <button class="btn primary" id="btnBulkOk">Adicionar nomes</button>
+    </div>
+  </dialog>
+
+  <!-- Configurações -->
+  <dialog id="dlgSettings" class="sheet" aria-labelledby="setTitle">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <h2 id="setTitle">Regras</h2>
+    <div class="settings">
+      <div class="setting">
+        <span>Jogadores por time</span>
+        <div class="stepper" data-key="perTeam" data-min="2" data-max="11">
+          <button type="button" data-step="-1" aria-label="Menos">−</button><output></output><button type="button" data-step="1" aria-label="Mais">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span>Minutos por partida</span>
+        <div class="stepper" data-key="minutes" data-min="1" data-max="90">
+          <button type="button" data-step="-1" aria-label="Menos">−</button><output></output><button type="button" data-step="1" aria-label="Mais">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span>Gols pra ganhar</span>
+        <div class="stepper" data-key="goals" data-min="1" data-max="20">
+          <button type="button" data-step="-1" aria-label="Menos">−</button><output></output><button type="button" data-step="1" aria-label="Mais">+</button>
+        </div>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="setBalanced">
+        <span>Equilibrar pelo nível<small class="muted">Cada jogador ganha um nível de 1 a 5 e o sorteio deixa a soma parecida entre os times.</small></span>
+      </label>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost danger" id="btnWipe">Apagar tudo</button>
+      <button class="btn primary" id="btnSettingsOk">Salvar</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
