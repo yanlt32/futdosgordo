@@ -26,6 +26,7 @@
         <button class="tab active" data-view="players"><i data-icon="users"></i><span>Jogadores</span></button>
         <button class="tab" data-view="teams"><i data-icon="shirt"></i><span>Times</span></button>
         <button class="tab" data-view="match"><i data-icon="timer"></i><span>Partida</span></button>
+        <button class="tab" data-view="stats"><i data-icon="trophy"></i><span>Estatísticas</span></button>
       </nav>
 
       <button class="icon-btn" id="btnSettings" aria-label="Regras e configurações"><i data-icon="sliders"></i></button>
@@ -126,12 +127,14 @@
             <div class="side" id="sideA">
               <div class="side-name"><span class="swatch"></span><span class="label"></span></div>
               <div class="score" aria-live="polite">0</div>
+              <p class="scorers"></p>
               <button class="btn goal plus"><i data-icon="plus"></i>Gol</button>
               <button class="text-btn minus small">Tirar gol</button>
             </div>
             <div class="side" id="sideB">
               <div class="side-name"><span class="swatch"></span><span class="label"></span></div>
               <div class="score" aria-live="polite">0</div>
+              <p class="scorers"></p>
               <button class="btn goal plus"><i data-icon="plus"></i>Gol</button>
               <button class="text-btn minus small">Tirar gol</button>
             </div>
@@ -166,7 +169,76 @@
         </aside>
       </div>
     </section>
+    <!-- ================= ESTATÍSTICAS ================= -->
+    <section class="view" id="view-stats" aria-labelledby="h-stats">
+      <div class="view-head">
+        <p class="eyebrow" id="statsEyebrow">Hoje</p>
+        <h1 id="h-stats">Estatísticas</h1>
+      </div>
+
+      <div class="empty" id="statsEmpty">
+        <i data-icon="trophy"></i>
+        <p><strong>Nenhum jogo terminado ainda.</strong> Toca em GOL e escolhe quem marcou: a artilharia, as vitórias e o craque do dia aparecem aqui.</p>
+      </div>
+
+      <div id="statsBox" hidden>
+        <div class="highlights">
+          <article class="highlight star" id="starCard">
+            <p class="eyebrow">Craque do dia</p>
+            <h2 class="hl-name" id="starName"></h2>
+            <p class="hl-line" id="starLine"></p>
+          </article>
+          <article class="highlight team-hl" id="teamCard">
+            <p class="eyebrow">Time do dia</p>
+            <h2 class="hl-name" id="teamName"></h2>
+            <p class="hl-line" id="teamLine"></p>
+          </article>
+        </div>
+
+        <div class="stats-grid">
+          <div class="panel">
+            <div class="panel-head"><h2>Jogadores</h2><span class="muted small">por gols, depois vitórias</span></div>
+            <table class="table">
+              <thead><tr><th class="pos">#</th><th class="name">Jogador</th><th class="num" title="Gols">G</th><th class="num" title="Vitórias">V</th><th class="num" title="Jogos">J</th></tr></thead>
+              <tbody id="rankPlayers"></tbody>
+            </table>
+          </div>
+
+          <div class="stats-col">
+            <div class="panel">
+              <div class="panel-head"><h2>Times</h2></div>
+              <table class="table">
+                <thead><tr><th class="name">Time</th><th class="num" title="Jogos">J</th><th class="num" title="Vitórias">V</th><th class="num" title="Empates">E</th><th class="num" title="Derrotas">D</th><th class="num" title="Gols feitos : sofridos">Gols</th></tr></thead>
+                <tbody id="rankTeams"></tbody>
+              </table>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>Jogos</h2></div>
+              <ol class="history games" id="gameList"></ol>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar stats-actions">
+          <button class="btn primary" id="btnShareStats"><i data-icon="share"></i>Mandar resumo no grupo</button>
+          <button class="text-btn danger" id="btnClearStats"><i data-icon="trash"></i>Zerar o dia</button>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- Quem fez o gol -->
+  <dialog id="dlgScorer" class="sheet" aria-labelledby="scorerTitle">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <p class="eyebrow" id="scorerEyebrow">Gol</p>
+    <h2 id="scorerTitle">Quem fez?</h2>
+    <div class="scorer-grid" id="scorerGrid"></div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="btnNoScorer">Sem autor</button>
+      <button class="btn ghost" data-close>Cancelar</button>
+    </div>
+  </dialog>
 
   <!-- Fim de jogo -->
   <dialog id="dlgEnd" class="sheet" aria-labelledby="endTitle">
@@ -174,6 +246,11 @@
     <p class="eyebrow" id="endEyebrow">Fim de jogo</p>
     <h2 id="endTitle"></h2>
     <div class="end-score" id="endScore"></div>
+    <ol class="end-goals" id="endGoals"></ol>
+    <div class="end-star" id="endStar" hidden>
+      <i data-icon="trophy"></i>
+      <span><span class="eyebrow">Destaque do jogo</span><strong id="endStarName"></strong></span>
+    </div>
     <p class="muted" id="endInfo"></p>
     <label class="check" id="fillWrap" hidden>
       <input type="checkbox" id="chkFill" checked>

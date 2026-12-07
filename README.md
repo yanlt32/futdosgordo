@@ -13,6 +13,9 @@ Sorteio de times + cronômetro + placar da pelada. Site estático (HTML/CSS/JS p
    - Empate com 3+ times: você escolhe quem fica (ou saem os dois).
    - Apita no fim, mantém a tela ligada e o tempo continua certo mesmo se fechar o app.
 
+4. **Gols com autor** — ao tocar em GOL, escolhe quem marcou (ou "Sem autor").
+5. **Estatísticas** — craque do dia, time do dia, artilharia (gols, vitórias, jogos por jogador), tabela dos times e todos os jogos com quem marcou. Dá pra mandar o resumo no grupo.
+
 Tudo configurável na engrenagem ⚙️ (jogadores por time, minutos, gols).
 
 ## Rodar local

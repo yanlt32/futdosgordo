@@ -17,7 +17,8 @@ const ICONS = {
   reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
-  trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20.5h7M9.5 17h5v3.5h-5Z"/>',
+  trash:'<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   up: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
   next: '<path d="M5 5v14l10-7Z" fill="currentColor" stroke-linejoin="round"/><path d="M19 5v14"/>',
 };
@@ -442,7 +443,7 @@ const durationMs = () => Math.max(1, state.settings.minutes) * 60_000;
 function newMatch() {
   if (state.teams.length < 2) return;
   const [a, b, ...rest] = state.teams.map(t => t.id);
-  state.match = { a, b, sa: 0, sb: 0, queue: rest, remaining: durationMs(), endAt: null, done: false, n: 1 };
+  state.match = { a, b, sa: 0, sb: 0, queue: rest, remaining: durationMs(), endAt: null, done: false, n: 1, goals: [], histId: null };
   save();
   renderMatch();
 }
@@ -488,34 +489,99 @@ function resetClock() {
   if (!m) return;
   if ((m.sa || m.sb || m.endAt || m.remaining < durationMs()) && !confirm('Zerar cronômetro e placar desta partida?')) return;
   pause();
-  Object.assign(m, { sa: 0, sb: 0, remaining: durationMs(), endAt: null, done: false });
+  removeHistory(m);
+  Object.assign(m, { sa: 0, sb: 0, remaining: durationMs(), endAt: null, done: false, goals: [] });
   save();
   renderMatch();
 }
 
-function goal(side, delta) {
+/* ---------- Gols com autor ---------- */
+const elapsedMs = () => Math.max(0, durationMs() - currentRemaining());
+const minuteOf = ms => Math.min(state.settings.minutes, Math.floor(ms / 60_000) + 1);
+let scorerSide = null;
+
+function askScorer(side) {
+  const m = state.match;
+  if (!m || (m.done && Math.max(m.sa, m.sb) >= state.settings.goals)) { toast('Jogo encerrado. Corrija o placar ou vá pro próximo'); return; }
+  unlockAudio();
+  const team = teamById(side === 'a' ? m.a : m.b);
+  const ps = teamPlayers(team);
+  if (!ps.length) { registerGoal(side, null); return; }
+  scorerSide = side;
+  const goalsBy = pid => (m.goals || []).filter(g => g.pid === pid).length;
+  $('#dlgScorer').style.setProperty('--team', team.color);
+  $('#scorerEyebrow').textContent = `Gol do ${team.name} · ${minuteOf(elapsedMs())}'`;
+  $('#scorerGrid').replaceChildren(...ps.map(p => {
+    const n = goalsBy(p.id);
+    return el('button', { class: 'scorer', onclick: () => { $('#dlgScorer').close(); registerGoal(side, p.id); } },
+      el('span', {}, p.name), n ? el('span', { class: 'scorer-n' }, String(n)) : null);
+  }));
+  $('#dlgScorer').showModal();
+}
+$('#btnNoScorer').onclick = () => { $('#dlgScorer').close(); if (scorerSide) registerGoal(scorerSide, null); };
+
+function registerGoal(side, pid) {
+  const m = state.match;
+  if (!m) return;
+  m.goals ||= [];
+  const k = side === 'a' ? 'sa' : 'sb';
+  m.goals.push({ side, pid, at: elapsedMs() });
+  m[k]++;
+  const sc = $(`#side${side.toUpperCase()} .score`);
+  sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
+  navigator.vibrate?.(80);
+  if (m.histId) upsertHistory();
+  save();
+  renderMatch();
+  const who = pid ? playerById(pid)?.name : null;
+  if (m[k] >= state.settings.goals && !m.done) finish();
+  else if (who) toast(`Gol de ${who}`);
+}
+
+function removeGoal(side) {
   const m = state.match;
   if (!m) return;
   const k = side === 'a' ? 'sa' : 'sb';
-  if (delta < 0 && m[k] === 0) return;
-  m[k] = Math.max(0, m[k] + delta);
-  if (delta > 0) {
-    unlockAudio();
-    const sc = $(`#side${side.toUpperCase()} .score`);
-    sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop');
-    navigator.vibrate?.(80);
-  }
+  if (m[k] === 0) return;
+  m.goals ||= [];
+  for (let i = m.goals.length - 1; i >= 0; i--) if (m.goals[i].side === side) { m.goals.splice(i, 1); break; }
+  m[k]--;
   // corrigiu um gol errado depois do fim: volta o jogo
-  if (delta < 0 && m.done && Math.max(m.sa, m.sb) < state.settings.goals && currentRemaining() > 0) m.done = false;
+  if (m.done && Math.max(m.sa, m.sb) < state.settings.goals && currentRemaining() > 0) {
+    m.done = false;
+    removeHistory(m);
+  } else if (m.histId) upsertHistory();
   save();
   renderMatch();
-  if (delta > 0 && m[k] >= state.settings.goals && !m.done) finish();
+}
+
+/* ---------- Histórico (um registro por jogo encerrado) ---------- */
+function upsertHistory() {
+  const m = state.match;
+  const A = teamById(m.a), B = teamById(m.b);
+  const snap = t => teamPlayers(t).map(p => ({ id: p.id, name: p.name }));
+  const entry = {
+    id: m.histId || uid(), n: m.n || 1,
+    a: A.name, ca: A.color, b: B.name, cb: B.color, sa: m.sa, sb: m.sb, ts: Date.now(),
+    goals: (m.goals || []).map(g => ({ side: g.side, pid: g.pid, name: g.pid ? playerById(g.pid)?.name || null : null, at: g.at })),
+    pa: snap(A), pb: snap(B),
+  };
+  const i = state.history.findIndex(h => h.id === entry.id);
+  if (i >= 0) state.history[i] = entry; else state.history.unshift(entry);
+  state.history = state.history.slice(0, 80);
+  m.histId = entry.id;
+}
+function removeHistory(m) {
+  if (!m.histId) return;
+  state.history = state.history.filter(h => h.id !== m.histId);
+  m.histId = null;
 }
 
 function finish() {
   const m = state.match;
   pause();
   m.done = true;
+  upsertHistory();
   save();
   renderMatch();
   whistle();
@@ -559,6 +625,24 @@ function openEndDialog() {
   const sA = el('span', { class: winner === B ? 'lose' : '' }, String(m.sa));
   const sB = el('span', { class: winner === A ? 'lose' : '' }, String(m.sb));
   $('#endScore').replaceChildren(sA, el('span', { class: 'sep' }, '×'), sB);
+
+  // gols do jogo, em ordem
+  const goals = m.goals || [];
+  $('#endGoals').replaceChildren(...goals.map(g => {
+    const t = g.side === 'a' ? A : B;
+    return el('li', {},
+      el('span', { class: 'g-min' }, `${minuteOf(g.at)}'`),
+      swatch(t.color),
+      el('span', { class: 'g-name' }, liveName(g) || 'Sem autor'));
+  }));
+  // destaque: quem mais marcou (desempate: do time vencedor)
+  const tally = new Map();
+  for (const g of goals) if (g.pid) tally.set(g.pid, (tally.get(g.pid) || 0) + 1);
+  const winSide = winner === A ? 'a' : winner === B ? 'b' : null;
+  const sideOf = pid => goals.find(g => g.pid === pid)?.side;
+  const best = [...tally].sort((x, y) => (y[1] - x[1]) || ((sideOf(y[0]) === winSide) - (sideOf(x[0]) === winSide)))[0];
+  $('#endStar').hidden = !best;
+  if (best) $('#endStarName').textContent = `${playerById(best[0])?.name || ''} · ${plural(best[1], 'gol', 'gols')}`;
 
   const actions = $('#endActions');
   actions.replaceChildren();
@@ -606,9 +690,7 @@ function openEndDialog() {
 
 function nextMatch(stayId, outIds) {
   const m = state.match;
-  const A = teamById(m.a), B = teamById(m.b);
-  state.history.unshift({ a: A.name, ca: A.color, b: B.name, cb: B.color, sa: m.sa, sb: m.sb, ts: Date.now() });
-  state.history = state.history.slice(0, 60);
+  upsertHistory();
 
   const plan = planNext(stayId, outIds);
   const moved = [];
@@ -621,7 +703,7 @@ function nextMatch(stayId, outIds) {
     }
   }
 
-  state.match = { a: plan.a, b: plan.b, sa: 0, sb: 0, queue: plan.queue, remaining: durationMs(), endAt: null, done: false, n: (m.n || 1) + 1 };
+  state.match = { a: plan.a, b: plan.b, sa: 0, sb: 0, queue: plan.queue, remaining: durationMs(), endAt: null, done: false, n: (m.n || 1) + 1, goals: [], histId: null };
   save();
   $('#dlgEnd').close();
   renderMatch();
@@ -648,9 +730,25 @@ function renderSide(sel, team, score, lead) {
   $('.minus', side).disabled = score === 0;
 }
 
+/** "Zé 2 · Carlão" a partir de uma lista de gols. */
+function scorerLine(goals, nameOf) {
+  const count = new Map();
+  let none = 0;
+  for (const g of goals) {
+    const n = nameOf(g);
+    if (!n) { none++; continue; }
+    count.set(n, (count.get(n) || 0) + 1);
+  }
+  const parts = [...count].map(([n, c]) => c > 1 ? `${n} ${c}` : n);
+  if (none) parts.push(none > 1 ? `sem autor ${none}` : 'sem autor');
+  return parts.join(' · ');
+}
+const liveName = g => g.pid ? playerById(g.pid)?.name : null;
+
 function swatch(color) { return el('span', { class: 'swatch', style: `--team:${color}` }); }
 
 function renderMatch() {
+  renderStats();
   const m = state.match;
   const valid = m && teamById(m.a) && teamById(m.b);
   $('#matchEmpty').hidden = !!valid;
@@ -665,6 +763,9 @@ function renderMatch() {
   const A = teamById(m.a), B = teamById(m.b);
   renderSide('#sideA', A, m.sa, m.sa > m.sb);
   renderSide('#sideB', B, m.sb, m.sb > m.sa);
+  const goals = m.goals || [];
+  $('#sideA .scorers').textContent = scorerLine(goals.filter(g => g.side === 'a'), liveName);
+  $('#sideB .scorers').textContent = scorerLine(goals.filter(g => g.side === 'b'), liveName);
   $('#rosterA').replaceChildren(el('li', {}, swatch(A.color), ' ', el('strong', {}, A.name)), ...teamPlayers(A).map(p => el('li', {}, p.name)));
   $('#rosterB').replaceChildren(el('li', {}, swatch(B.color), ' ', el('strong', {}, B.name)), ...teamPlayers(B).map(p => el('li', {}, p.name)));
   updateClock();
@@ -700,6 +801,137 @@ function renderMatch() {
   $('#historyPanel').hidden = state.history.length === 0;
 }
 
+/* =========================================================
+   Estatísticas do dia
+   ========================================================= */
+function computeStats() {
+  const players = new Map(), teams = new Map();
+  const games = [...state.history].reverse(); // do primeiro ao último
+  for (const h of games) {
+    const res = h.sa > h.sb ? 'a' : h.sb > h.sa ? 'b' : null;
+    for (const [side, list] of [['a', h.pa || []], ['b', h.pb || []]]) {
+      for (const p of list) {
+        const key = p.id || p.name;
+        const s = players.get(key) || { name: p.name, g: 0, w: 0, d: 0, l: 0, j: 0 };
+        s.name = playerById(p.id)?.name || p.name;
+        s.j++;
+        if (!res) s.d++; else if (res === side) s.w++; else s.l++;
+        players.set(key, s);
+      }
+    }
+    for (const g of h.goals || []) {
+      const name = (g.pid && playerById(g.pid)?.name) || g.name;
+      if (!name) continue;
+      const key = g.pid || name;
+      const s = players.get(key) || { name, g: 0, w: 0, d: 0, l: 0, j: 0 };
+      s.g++;
+      players.set(key, s);
+    }
+    for (const [side, name, color, gp, gc] of [['a', h.a, h.ca, h.sa, h.sb], ['b', h.b, h.cb, h.sb, h.sa]]) {
+      const key = name + color;
+      const t = teams.get(key) || { name, color, j: 0, w: 0, d: 0, l: 0, gp: 0, gc: 0 };
+      t.j++; t.gp += gp; t.gc += gc;
+      if (!res) t.d++; else if (res === side) t.w++; else t.l++;
+      teams.set(key, t);
+    }
+  }
+  const rankP = [...players.values()].sort((a, b) =>
+    (b.g - a.g) || (b.w - a.w) || (a.j - b.j) || a.name.localeCompare(b.name, 'pt-BR'));
+  const rankT = [...teams.values()].sort((a, b) =>
+    (b.w - a.w) || ((b.gp - b.gc) - (a.gp - a.gc)) || (b.gp - a.gp));
+  return { players: rankP, teams: rankT, games: games.length };
+}
+
+function renderStats() {
+  const st = computeStats();
+  const has = st.games > 0;
+  $('#statsEmpty').hidden = has;
+  $('#statsBox').hidden = !has;
+  if (!has) return;
+
+  const totalGoals = state.history.reduce((s, h) => s + h.sa + h.sb, 0);
+  $('#statsEyebrow').textContent = `${plural(st.games, 'jogo', 'jogos')} · ${plural(totalGoals, 'gol', 'gols')}`;
+
+  // craque do dia
+  const star = st.players.find(p => p.g > 0) || st.players.find(p => p.w > 0);
+  $('#starCard').hidden = !star;
+  if (star) {
+    $('#starName').textContent = star.name;
+    $('#starLine').textContent = [plural(star.g, 'gol', 'gols'), plural(star.w, 'vitória', 'vitórias'), plural(star.j, 'jogo', 'jogos')].join(' · ');
+  }
+  // time do dia
+  const tt = st.teams[0];
+  $('#teamCard').hidden = !tt || tt.w === 0;
+  if (tt) {
+    $('#teamCard').style.setProperty('--team', tt.color);
+    $('#teamName').textContent = tt.name;
+    $('#teamLine').textContent = `${plural(tt.w, 'vitória', 'vitórias')} em ${plural(tt.j, 'jogo', 'jogos')} · ${tt.gp} gols feitos`;
+  }
+
+  // ranking de jogadores
+  $('#rankPlayers').replaceChildren(...st.players.map((p, i) => el('tr', { class: i === 0 && p.g > 0 ? 'top' : '' },
+    el('td', { class: 'pos' }, String(i + 1)),
+    el('td', { class: 'name' }, p.name),
+    el('td', { class: 'num strong' }, String(p.g)),
+    el('td', { class: 'num' }, String(p.w)),
+    el('td', { class: 'num muted' }, String(p.j)),
+  )));
+
+  // times
+  $('#rankTeams').replaceChildren(...st.teams.map(t => el('tr', {},
+    el('td', { class: 'name' }, el('span', { class: 'cell-team' }, swatch(t.color), t.name)),
+    el('td', { class: 'num' }, String(t.j)),
+    el('td', { class: 'num strong' }, String(t.w)),
+    el('td', { class: 'num' }, String(t.d)),
+    el('td', { class: 'num' }, String(t.l)),
+    el('td', { class: 'num muted' }, `${t.gp}:${t.gc}`),
+  )));
+
+  // jogos
+  $('#gameList').replaceChildren(...state.history.map(h => {
+    const line = side => scorerLine((h.goals || []).filter(g => g.side === side), g => g.name);
+    return el('li', {},
+      el('div', { class: 'game-row' },
+        el('span', { class: 'g-no' }, `J${h.n || ''}`),
+        el('span', { class: 'h-team' + (h.sa > h.sb ? ' win' : '') }, swatch(h.ca), el('span', {}, h.a)),
+        el('span', { class: 'h-score' }, `${h.sa}–${h.sb}`),
+        el('span', { class: 'h-team right' + (h.sb > h.sa ? ' win' : '') }, el('span', {}, h.b), swatch(h.cb))),
+      (line('a') || line('b')) ? el('div', { class: 'game-goals' },
+        el('span', {}, line('a')), el('span', { class: 'right' }, line('b'))) : null,
+    );
+  }));
+}
+
+$('#btnShareStats').onclick = () => {
+  const st = computeStats();
+  const lines = ['⚽ *FUT DOS GORDO · RESUMO*', ''];
+  const star = st.players.find(p => p.g > 0);
+  if (star) lines.push(`🏆 Craque do dia: *${star.name}* (${plural(star.g, 'gol', 'gols')}, ${plural(star.w, 'vitória', 'vitórias')})`, '');
+  const scorers = st.players.filter(p => p.g > 0);
+  if (scorers.length) {
+    lines.push('*Artilharia*');
+    scorers.forEach((p, i) => lines.push(`${i + 1}. ${p.name} — ${p.g}`));
+    lines.push('');
+  }
+  lines.push('*Times*');
+  st.teams.forEach(t => lines.push(`${t.name}: ${plural(t.w, 'vitória', 'vitórias')} em ${t.j}`));
+  lines.push('', '*Jogos*');
+  [...state.history].reverse().forEach(h => lines.push(`${h.a} ${h.sa} × ${h.sb} ${h.b}`));
+  shareText(lines.join('\n'));
+};
+$('#btnClearStats').onclick = () => $('#btnClearHistory').click();
+
+async function shareText(text) {
+  try {
+    if (navigator.share) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text);
+    toast('Copiado. Agora é só colar no grupo');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    prompt('Copie o texto:', text);
+  }
+}
+
 function updateClock() {
   const m = state.match;
   if (!m) return;
@@ -715,10 +947,10 @@ function updateClock() {
 
 $('#btnPlay').onclick = () => { if (state.match?.done) openEndDialog(); else play(); };
 $('#btnReset').onclick = resetClock;
-$('#sideA .plus').onclick = () => goal('a', 1);
-$('#sideA .minus').onclick = () => goal('a', -1);
-$('#sideB .plus').onclick = () => goal('b', 1);
-$('#sideB .minus').onclick = () => goal('b', -1);
+$('#sideA .plus').onclick = () => askScorer('a');
+$('#sideA .minus').onclick = () => removeGoal('a');
+$('#sideB .plus').onclick = () => askScorer('b');
+$('#sideB .minus').onclick = () => removeGoal('b');
 $('#btnClearHistory').onclick = () => {
   if (!confirm('Apagar os resultados de hoje?')) return;
   state.history = []; save(); renderMatch();
@@ -832,7 +1064,7 @@ if (state.match?.endAt && currentRemaining() <= 0) {
 }
 if (state.match && state.match.n == null) state.match.n = 1;
 renderAll();
-const fromHash = { '#jogadores': 'players', '#times': 'teams', '#partida': 'match' }[location.hash];
+const fromHash = { '#jogadores': 'players', '#times': 'teams', '#partida': 'match', '#estatisticas': 'stats' }[location.hash];
 if (fromHash) showView(fromHash);
 else if (state.match && (state.match.endAt || state.match.n > 1 || state.match.remaining < durationMs())) showView('match');
 else if (state.teams.length) showView('teams');
