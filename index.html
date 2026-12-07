@@ -66,6 +66,7 @@
       <div class="empty" id="emptyPlayers">
         <i data-icon="users"></i>
         <p><strong>Lista vazia.</strong> Digita os nomes acima ou cola a lista do grupo.</p>
+        <button class="btn ghost" id="btnBulkEmpty"><i data-icon="clipboard"></i>Colar lista do WhatsApp</button>
       </div>
 
       <div class="cta-bar">
@@ -185,13 +186,24 @@
   <dialog id="dlgBulk" class="sheet" aria-labelledby="bulkTitle">
     <div class="sheet-grip" aria-hidden="true"></div>
     <h2 id="bulkTitle">Colar lista do grupo</h2>
-    <p class="muted small">Um nome por linha. Números, emojis e ✅ são ignorados.</p>
-    <label class="sr-only" for="txtBulk">Lista de nomes</label>
-    <textarea id="txtBulk" rows="8" placeholder="1. Zé&#10;2. Gordão ✅&#10;3. Pedrinho"></textarea>
-    <label class="check"><input type="checkbox" id="chkBulkOnly" checked><span>Confirmar só quem está nessa lista</span></label>
+    <p class="muted small">Copia a mensagem da lista no WhatsApp e cola aqui do jeito que está. O cabeçalho, os emojis e a lista de espera ficam de fora.</p>
+
+    <div class="paste-head">
+      <label class="field-label" for="txtBulk">Mensagem</label>
+      <button class="text-btn small" id="btnPaste" type="button"><i data-icon="clipboard"></i>Colar copiado</button>
+    </div>
+    <textarea id="txtBulk" rows="7" placeholder="⚽ FUT QUINTA 20H&#10;1. Zé ✅&#10;2. Gordão&#10;3. Pedrinho (chego 20h15)&#10;4.&#10;&#10;Lista de espera:&#10;1. Rafa"></textarea>
+
+    <div class="paste-head">
+      <span class="field-label" id="bulkCount">Nenhum nome ainda</span>
+      <span class="legend"><span class="new-dot"></span>novo na lista</span>
+    </div>
+    <ul class="preview" id="bulkPreview" aria-labelledby="bulkCount"></ul>
+
+    <label class="check"><input type="checkbox" id="chkBulkOnly" checked><span>Desmarcar quem não está nessa lista</span></label>
     <div class="sheet-actions">
       <button class="btn ghost" data-close>Cancelar</button>
-      <button class="btn primary" id="btnBulkOk">Adicionar nomes</button>
+      <button class="btn primary" id="btnBulkOk">Confirmar</button>
     </div>
   </dialog>
 

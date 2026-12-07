@@ -232,16 +232,71 @@ $('#btnClearPlayers').onclick = () => {
   $('#inpName').focus();
 };
 
-/* Colar lista */
-$('#btnBulk').onclick = () => { $('#txtBulk').value = ''; $('#dlgBulk').showModal(); };
-$('#btnBulkOk').onclick = () => {
-  const names = $('#txtBulk').value.split(/\r?\n/)
-    .map(l => l
-      .replace(/^[\s\d.\-)\]•*:#º°]+/u, '')          // "1. ", "02) ", "- "
-      .replace(/[^\p{L}\p{N}\s'.-]/gu, '')            // emojis, ✅ etc.
-      .replace(/\s+/g, ' ').trim())
-    .filter(l => l && l.length <= 30);
+/* Colar lista do WhatsApp
+   Aceita: "1. Zé", "1- Zé ✅", "01) Zé", "• Zé", "Zé" (um por linha).
+   Ignora: cabeçalho da mensagem quando a lista é numerada, linhas numeradas vazias ("7."),
+   texto entre parênteses, "[06/12 19:32] Fulano:" do WhatsApp e tudo depois de
+   "lista de espera" / "não vão" / "fora". */
+const NUMBERED = /^\s*\d{1,2}\s*[.\-)º°:]+\s*/u;
+const BULLET = /^\s*[-•*–—>]\s*\S/u;
+const STOP =/\bespera\b|n[ãa]o\s+v[ãa]o\b|desist|^\W*fora\W*$/iu;
 
+function parseList(text) {
+  let lines = text.split(/\r?\n/)
+    .map(l => l.replace(/^\[[^\]]*\]\s*[^:]{1,40}:\s*/u, ''))   // prefixo de mensagem copiada
+    .map(l => l.trim());
+
+  const cut = lines.findIndex(l => STOP.test(l.replace(NUMBERED, '')) && !NUMBERED.test(l));
+  if (cut > 0) lines = lines.slice(0, cut);
+
+  // se a lista tem marcador (número ou •/-), só as linhas com marcador contam
+  const marker = [NUMBERED, BULLET].find(re => lines.filter(l => re.test(l)).length >= 2);
+  const seen = new Set();
+  const names = [];
+  for (let l of lines) {
+    if (marker && !marker.test(l)) continue;                      // cabeçalho, avisos
+    l = l
+      .replace(NUMBERED, '')
+      .replace(/^[\s\-•*–—>]+/u, '')                               // "- Zé", "• Zé"
+      .replace(/\([^)]*\)/g, '')                                   // "(chego 20h)"
+      .replace(/[^\p{L}\p{N}\s'.-]/gu, '')                         // emojis, ✅
+      .replace(/\s+/g, ' ').replace(/^[\s.\-]+|[\s.\-]+$/g, '').trim();
+    if (!l || l.length > 30 || !/\p{L}/u.test(l)) continue;
+    const k = normName(l);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    names.push(l);
+  }
+  return names;
+}
+
+function renderBulkPreview() {
+  const names = parseList($('#txtBulk').value);
+  $('#bulkCount').textContent = names.length
+    ? `${plural(names.length, 'nome encontrado', 'nomes encontrados')}`
+    : 'Nenhum nome ainda';
+  $('#bulkPreview').replaceChildren(...names.map(n => {
+    const isNew = !state.players.some(p => normName(p.name) === normName(n));
+    return el('li', { class: isNew ? 'new' : '' }, n);
+  }));
+  $('#btnBulkOk').disabled = names.length === 0;
+  $('#btnBulkOk').textContent = names.length ? `Confirmar ${names.length}` : 'Confirmar';
+}
+
+$('#btnBulk').onclick = () => { $('#txtBulk').value = ''; renderBulkPreview(); $('#dlgBulk').showModal(); };
+$('#btnBulkEmpty').onclick = () => $('#btnBulk').click();
+$('#txtBulk').addEventListener('input', renderBulkPreview);
+$('#btnPaste').onclick = async () => {
+  try {
+    $('#txtBulk').value = await navigator.clipboard.readText();
+    renderBulkPreview();
+  } catch (e) {
+    $('#txtBulk').focus();
+    toast('Segura no campo e toca em Colar');
+  }
+};
+$('#btnBulkOk').onclick = () => {
+  const names = parseList($('#txtBulk').value);
   if (!names.length) { toast('Nenhum nome encontrado'); return; }
   if ($('#chkBulkOnly').checked) state.players.forEach(p => p.present = false);
   let added = 0;

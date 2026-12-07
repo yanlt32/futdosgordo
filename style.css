@@ -432,6 +432,32 @@ main {
 .sheet-actions .btn { flex: 1 1 140px; }
 .sheet-actions .btn.wide { flex-basis: 100%; }
 
+.paste-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 12px; min-height: 44px;
+}
+.field-label {
+  font-family: var(--display); font-weight: 600; font-size: 13px;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--text-2);
+}
+.paste-head .text-btn { white-space: nowrap; }
+.sheet .paste-head + textarea { margin-top: 0; }
+.legend { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.new-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.preview {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 6px;
+  max-height: 132px; overflow-y: auto;
+}
+.preview:empty { display: none; }
+.preview li {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line-strong);
+  font-size: 14px; font-weight: 600; color: var(--text-2);
+}
+.preview li.new::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
 .end-score {
   display: flex; align-items: center; gap: 16px; margin: 12px 0;
   font-family: var(--display); font-weight: 800; font-size: 72px; line-height: 1; font-variant-numeric: tabular-nums;
