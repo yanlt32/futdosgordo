@@ -54,7 +54,7 @@ const COLORS = [
 
 const DEFAULT_STATE = {
   players: [],               // {id, name, level(1-5), present}
-  settings: { perTeam: 6, minutes: 10, goals: 2, balanced: false },
+  settings: { perTeam: 6, minutes: 10, goals: 2, balanced: true, v: 2 },
   teams: [],                 // {id, name, color, players:[playerId]}
   match: null,               // {a, b, sa, sb, queue:[teamId], remaining, endAt, done, n}
   history: [],               // {a, ca, b, cb, sa, sb, ts}
@@ -67,7 +67,10 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      return { ...structuredClone(DEFAULT_STATE), ...s, settings: { ...DEFAULT_STATE.settings, ...(s.settings || {}) } };
+      const out = { ...structuredClone(DEFAULT_STATE), ...s, settings: { ...DEFAULT_STATE.settings, ...(s.settings || {}) } };
+      // v2: nível volta a vir ligado (numa versão anterior ficou desligado por padrão)
+      if (!out.settings.v) out.settings = { ...out.settings, balanced: true, v: 2 };
+      return out;
     }
   } catch (e) { /* storage indisponível */ }
   return structuredClone(DEFAULT_STATE);
